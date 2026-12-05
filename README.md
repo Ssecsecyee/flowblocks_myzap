@@ -1,38 +1,62 @@
 # Flowblocks MyZap
 
-개인용 블록 기반 자동화 도구 프로토타입입니다. 첫 흐름은 **Google Forms → Firebase Firestore 라우터 → Notion 캘린더 → Slack**입니다.
+개인용 Zapier 대체 자동화 프로젝트입니다. 첫 흐름은 **Google Forms → Firebase Firestore → Notion 캘린더 → Slack**입니다.
 
-## 개발 브랜치
+## 브랜치
 
-- `main`: 문서와 확인된 안정 버전
-- `develop`: 기능 구현 및 노트북 검증
+- `main`: 안정화된 버전
+- `develop`: 기능 개발 및 통합
 
-## 첫 실습 경로
+## 개발 환경 준비 (Anaconda)
 
-1. Python 가상환경을 만들고 `pip install -r requirements.txt`를 실행합니다.
-2. `.env.example`을 `.env`로 복사해 연동 설정을 채웁니다. 토큰, OAuth 파일, 서비스 계정 키는 커밋하지 않습니다.
-3. Firestore Emulator를 실행합니다: `firebase emulators:start --only firestore --project demo-flowblocks`
-4. `notebooks/01_google_forms.ipynb`부터 순서대로 실행합니다. Notion 페이지 생성, Slack 게시, 외부 API 라우팅은 각 노트북에서 기본적으로 꺼져 있습니다.
+프로젝트 전용 Conda 환경은 `environment.yml`에 정의되어 있습니다. Python 3.11을 사용하며, Jupyter 및 연동 라이브러리 목록은 `requirements.txt`에서 관리합니다.
 
-JupyterLab 실행 명령: `jupyter lab`
-
-## 디렉터리 구조
-
-```text
-docs/                  제품·아키텍처·커넥터 설계
-notebooks/             연동별 확인 노트북 (01 → 05)
-src/flowblocks/         이벤트 모델, 커넥터, Firestore, 라우터
-scripts/               노트북 생성 보조 스크립트
+```bash
+conda env create -f environment.yml
+conda activate flowblocks-myzap
+python -m pip install -r requirements.txt
+python -m ipykernel install --user --name flowblocks-myzap --display-name "Python (flowblocks-myzap)"
+jupyter lab
 ```
 
-## 노트북 순서
+노트북을 열면 커널을 **Python (flowblocks-myzap)**으로 선택합니다. 이미 환경을 만든 뒤 의존성 파일을 수정했다면 아래 명령으로 반영합니다.
 
-| 파일 | 확인 내용 |
+```bash
+conda activate flowblocks-myzap
+python -m pip install -r requirements.txt
+```
+
+## Firebase와 외부 서비스 설정
+
+1. `.env.example`을 복사해 `.env`를 만들고 각 서비스의 테스트용 인증 정보를 입력합니다.
+2. `.env`나 OAuth 토큰, 서비스 계정 키 파일은 Git에 올리지 않습니다.
+3. Firestore Emulator를 사용하려면 Firebase CLI가 별도로 설치되어 있어야 합니다.
+
+```bash
+firebase emulators:start --only firestore --project demo-flowblocks
+```
+
+먼저 `notebooks/01_google_forms.ipynb`부터 순서대로 실행합니다. Notion 쓰기, Slack 메시지 게시, 외부 API 호출 셀은 실제 데이터를 변경할 수 있으므로 테스트 계정/채널에서 실행합니다.
+
+## 폴더 구성
+
+```text
+docs/                  제품 범위, 아키텍처, 커넥터 및 데이터 계약 문서
+notebooks/             단계별 연동 검증 노트북 (01~05)
+src/flowblocks/         이벤트 모델, 커넥터, Firestore, 라우터
+scripts/               노트북 생성 등 보조 스크립트
+environment.yml        Conda 환경과 Python 버전
+requirements.txt       Python 라이브러리 목록
+```
+
+## 노트북 안내
+
+| 파일 | 내용 |
 | --- | --- |
-| `01_google_forms.ipynb` | OAuth로 폼 응답 읽기 |
-| `02_normalize_and_map.ipynb` | 질문 ID를 내부 필드로 바꾸고 공통 이벤트 생성 |
-| `03_notion_calendar.ipynb` | Notion 데이터 소스 구조 확인 및 테스트 페이지 생성 |
-| `04_slack_message.ipynb` | 테스트 채널에 메시지 게시 |
-| `05_firebase_router.ipynb` | 이벤트·실행 상태 저장, Notion → Slack 라우팅 |
+| `01_google_forms.ipynb` | Google Forms 응답 읽기 |
+| `02_normalize_and_map.ipynb` | 폼 응답을 공통 이벤트 형식으로 변환 |
+| `03_notion_calendar.ipynb` | Notion 캘린더 연결과 테스트 페이지 작성 |
+| `04_slack_message.ipynb` | 테스트 채널에 Slack 메시지 게시 |
+| `05_firebase_router.ipynb` | 이벤트를 Firestore에 저장하고 Notion/Slack으로 전달 |
 
-현재 Google Forms 입력은 응답 목록을 가져오는 방식입니다. 새 응답을 자동으로 받는 구독, 재시도, 중복 실행 방지는 다음 개발 단계에서 구현합니다.
+첫 버전은 Google Forms 입력을 받아 공통 이벤트로 변환한 다음 목적지에 전달하는 최소 흐름입니다. 추후 커넥터와 블록을 단계적으로 추가합니다.
