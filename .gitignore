@@ -3,6 +3,7 @@
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
+.virtual_documents/
 token*.json
 credentials.json
 service-account*.json
