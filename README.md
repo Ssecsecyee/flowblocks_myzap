@@ -1,31 +1,38 @@
-# FlowBlocks MyZap
+# Flowblocks MyZap
 
-개인용 블록 기반 자동화 도구입니다. Google Forms의 응답을 Firebase에서 받아 Notion 데이터베이스의 캘린더 항목으로 만들고, Slack에 알림을 보냅니다.
+개인용 블록 기반 자동화 도구 프로토타입입니다. 첫 흐름은 **Google Forms → Firebase Firestore 라우터 → Notion 캘린더 → Slack**입니다.
 
-## 첫 번째 자동화 흐름
+## 개발 브랜치
 
-`Google Forms 새 응답 → Notion 캘린더 항목 만들기 → Slack 메시지 보내기`
+- `main`: 문서와 확인된 안정 버전
+- `develop`: 기능 구현 및 노트북 검증
 
-Firebase는 서비스 사이의 라우터이자 실행 상태 저장소입니다. 각 연동은 서비스의 공식 API와 인증 절차를 사용합니다.
+## 첫 실습 경로
 
-## 제품 방향
+1. Python 가상환경을 만들고 `pip install -r requirements.txt`를 실행합니다.
+2. `.env.example`을 `.env`로 복사해 연동 설정을 채웁니다. 토큰, OAuth 파일, 서비스 계정 키는 커밋하지 않습니다.
+3. Firestore Emulator를 실행합니다: `firebase emulators:start --only firestore --project demo-flowblocks`
+4. `notebooks/01_google_forms.ipynb`부터 순서대로 실행합니다. Notion 페이지 생성, Slack 게시, 외부 API 라우팅은 각 노트북에서 기본적으로 꺼져 있습니다.
 
-- 사용자가 트리거와 액션 블록을 캔버스에 배치해 자동화를 구성합니다.
-- 블록을 선택하면 해당 서비스의 데이터 항목과 입력 형식을 보여줍니다.
-- 이전 블록의 출력 필드를 다음 블록의 입력에 연결합니다.
-- 커넥터를 추가할 수 있도록 공통 이벤트와 액션 인터페이스를 사용합니다.
+JupyterLab 실행 명령: `jupyter lab`
 
-## 문서
+## 디렉터리 구조
 
-- [제품 범위와 MVP](docs/PRODUCT_SCOPE.md)
-- [아키텍처](docs/ARCHITECTURE.md)
-- [블록과 데이터 형식](docs/BLOCKS_AND_DATA.md)
-- [초기 커넥터 명세](docs/CONNECTORS.md)
-- [개발 및 브랜치 운영](docs/DEVELOPMENT.md)
+```text
+docs/                  제품·아키텍처·커넥터 설계
+notebooks/             연동별 확인 노트북 (01 → 05)
+src/flowblocks/         이벤트 모델, 커넥터, Firestore, 라우터
+scripts/               노트북 생성 보조 스크립트
+```
 
-## 저장소 브랜치
+## 노트북 순서
 
-- `main`: 검토가 끝난 안정 버전
-- `develop`: 다음 변경을 통합하는 개발 버전
+| 파일 | 확인 내용 |
+| --- | --- |
+| `01_google_forms.ipynb` | OAuth로 폼 응답 읽기 |
+| `02_normalize_and_map.ipynb` | 질문 ID를 내부 필드로 바꾸고 공통 이벤트 생성 |
+| `03_notion_calendar.ipynb` | Notion 데이터 소스 구조 확인 및 테스트 페이지 생성 |
+| `04_slack_message.ipynb` | 테스트 채널에 메시지 게시 |
+| `05_firebase_router.ipynb` | 이벤트·실행 상태 저장, Notion → Slack 라우팅 |
 
-초기 원격 저장소: https://github.com/Ssecsecyee/flowblocks_myzap
+현재 Google Forms 입력은 응답 목록을 가져오는 방식입니다. 새 응답을 자동으로 받는 구독, 재시도, 중복 실행 방지는 다음 개발 단계에서 구현합니다.
