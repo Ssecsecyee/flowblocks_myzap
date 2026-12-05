@@ -3,18 +3,33 @@
 import os
 
 import firebase_admin
+from firebase_admin import credentials
 from firebase_admin import firestore
+from google.auth.credentials import AnonymousCredentials
+
+
+class _EmulatorCredential(credentials.Base):
+    """Anonymous credentials for the local Firestore Emulator only."""
+
+    def get_credential(self):
+        return AnonymousCredentials()
 
 
 def get_firestore_client(project_id: str | None = None):
-    if not os.getenv("FIRESTORE_EMULATOR_HOST"):
+    emulator_host = os.getenv("FIRESTORE_EMULATOR_HOST")
+    if not emulator_host:
         raise RuntimeError("Set FIRESTORE_EMULATOR_HOST; this prototype is emulator-only")
     project_id = project_id or os.getenv("FIREBASE_PROJECT_ID", "demo-flowblocks")
+    app_name = f"flowblocks-emulator-{project_id}"
     try:
-        firebase_admin.get_app()
+        app = firebase_admin.get_app(app_name)
     except ValueError:
-        firebase_admin.initialize_app(options={"projectId": project_id})
-    return firestore.client()
+        app = firebase_admin.initialize_app(
+            credential=_EmulatorCredential(),
+            options={"projectId": project_id},
+            name=app_name,
+        )
+    return firestore.client(app=app)
 
 
 def save_event(db, event: dict) -> None:

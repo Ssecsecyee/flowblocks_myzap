@@ -1,16 +1,19 @@
 """Generate clean, output-free Jupyter notebooks for the first prototype."""
 import json
+import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def md(source):
-    return {"cell_type": "markdown", "metadata": {}, "source": source.splitlines(keepends=True)}
+    cell_id = hashlib.sha1(("markdown\0" + source).encode("utf-8")).hexdigest()[:8]
+    return {"cell_type": "markdown", "id": cell_id, "metadata": {}, "source": source.splitlines(keepends=True)}
 
 
 def code(source):
-    return {"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [], "source": source.splitlines(keepends=True)}
+    cell_id = hashlib.sha1(("code\0" + source).encode("utf-8")).hexdigest()[:8]
+    return {"cell_type": "code", "execution_count": None, "id": cell_id, "metadata": {}, "outputs": [], "source": source.splitlines(keepends=True)}
 
 
 def notebook(cells):
@@ -19,12 +22,21 @@ def notebook(cells):
 
 setup = code('''from pathlib import Path
 import os, sys
-ROOT = Path.cwd()
-if not (ROOT / "src").exists():
-    ROOT = ROOT.parent
-sys.path.insert(0, str(ROOT / "src"))
 from dotenv import load_dotenv
-load_dotenv(ROOT / ".env")
+START = Path.cwd().resolve()
+ROOT = None
+for base in (START, *START.parents):
+    for candidate in (base, base / "flowblocks_myzap"):
+        if (candidate / "environment.yml").is_file() and (candidate / "src" / "flowblocks").is_dir():
+            ROOT = candidate.resolve()
+            break
+    if ROOT is not None:
+        break
+if ROOT is None:
+    raise FileNotFoundError("Flowblocks 프로젝트 루트(environment.yml)를 찾지 못했습니다.")
+sys.path.insert(0, str(ROOT / "src"))
+os.chdir(ROOT)
+load_dotenv(ROOT / ".env", override=True)
 print("Project:", ROOT)
 ''')
 
@@ -105,7 +117,7 @@ schema = notion.retrieve_data_source(data_source_id)
 {name: prop.get("type") for name, prop in schema.get("properties", {}).items()}
 '''),
 code('''# 아래 두 이름을 위에서 출력된 스키마의 실제 속성 이름으로 바꾸세요.
-TITLE_PROPERTY = "이름"
+TITLE_PROPERTY = "회의 이름"
 DATE_PROPERTY = "날짜"
 CREATE_TEST_PAGE = False
 
@@ -133,11 +145,12 @@ Slack 앱의 Bot Token에 `chat:write` 권한을 부여하고 테스트 워크�
 code('''from flowblocks.connectors.slack import post_message
 
 channel_id = os.getenv("SLACK_CHANNEL_ID", "")
-if not channel_id:
-    raise ValueError(".env에 SLACK_CHANNEL_ID를 설정하세요.")
+print("Slack channel configured:", bool(channel_id))
 '''),
 code('''SEND_TEST_MESSAGE = False  # 확인 후 True로 바꾸면 채널에 실제 게시됩니다.
 if SEND_TEST_MESSAGE:
+    if not channel_id or not os.getenv("SLACK_BOT_TOKEN"):
+        raise ValueError("실제 전송에는 SLACK_CHANNEL_ID와 SLACK_BOT_TOKEN 설정이 필요합니다.")
     result = post_message(channel_id, "Flowblocks 테스트: Google Forms → Notion → Slack 연결 확인")
     {"channel": result.get("channel"), "ts": result.get("ts")}
 else:
@@ -177,7 +190,7 @@ RUN_EXTERNAL_ACTIONS = False
 if RUN_EXTERNAL_ACTIONS:
     notion_client = NotionClient()
     source_id = os.getenv("NOTION_DATA_SOURCE_ID", "")
-    title_prop, date_prop = "이름", "날짜"  # Notion 데이터 소스에 맞게 수정
+    title_prop, date_prop = "회의 이름", "날짜"  # Notion 데이터 소스 속성명
     def notion_step(evt):
         answers = evt["data"]["answers"]
         return notion_client.create_page(source_id, {
