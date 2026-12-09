@@ -105,14 +105,25 @@ md("""# 03 · Notion 캘린더에 페이지 만들기
 
 Notion 캘린더는 데이터베이스의 날짜 속성을 캘린더 뷰로 보여주는 구조입니다. 먼저 데이터 소스 속성 이름을 읽고, 내 데이터베이스의 제목/날짜 속성 이름을 아래 변수에 지정합니다. API 연결에 해당 데이터베이스를 공유해야 합니다.
 
+## Notion 연결 설정
+
+1. 프로젝트 루트의 `.env`에 `NOTION_TOKEN`과 `NOTION_DATA_SOURCE_ID`를 저장하세요. 토큰은 노트북에 붙여넣거나 Git에 올리지 마세요.
+2. Notion의 **데이터 소스 관리 → 데이터 소스 ID 복사**에서 ID를 가져오세요. URL의 `v=`는 보기 ID입니다.
+3. 데이터베이스 페이지의 **··· → 연결**에서 토큰을 발급한 통합을 추가하세요. 속성 조회에는 콘텐츠 읽기, 일정 생성에는 콘텐츠 삽입 권한이 필요합니다.
+4. 설정 셀부터 실행해 `title`과 `date` 속성 이름을 확인하고 `TITLE_PROPERTY`, `DATE_PROPERTY`를 맞추세요. `.env` 값을 바꿨다면 커널을 재시작하고 위부터 실행하세요.
+
 기본값은 안전하게 조회만 합니다. 실제 페이지를 만들려면 `CREATE_TEST_PAGE = True`로 바꾸세요. 공식 API: [Retrieve a data source](https://developers.notion.com/reference/retrieve-a-data-source)
 """), setup,
 code('''from flowblocks.connectors.notion import NotionClient
 
-notion = NotionClient()
-data_source_id = os.getenv("NOTION_DATA_SOURCE_ID", "")
-if not data_source_id:
-    raise ValueError(".env에 NOTION_DATA_SOURCE_ID를 설정하세요.")
+required_keys = ("NOTION_TOKEN", "NOTION_DATA_SOURCE_ID")
+settings = {key: os.getenv(key, "").strip() for key in required_keys}
+missing_keys = [key for key, value in settings.items() if not value]
+if missing_keys:
+    raise ValueError(f"프로젝트 루트의 .env에 다음 값을 설정하세요: {', '.join(missing_keys)}")
+
+notion = NotionClient(token=settings["NOTION_TOKEN"])
+data_source_id = settings["NOTION_DATA_SOURCE_ID"]
 schema = notion.retrieve_data_source(data_source_id)
 {name: prop.get("type") for name, prop in schema.get("properties", {}).items()}
 '''),
